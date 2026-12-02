@@ -10,15 +10,13 @@ import { getSettings } from './settings.js';
 import { share } from './share.js';
 import { fps } from './shots.js';
 import { failedCall, fits, overLimit, release, reserve, settle } from './spend.js';
-import { clipMarkups, clipNotes, defaultAction, referenceModels, skippedClipModels } from '#lib/config.js';
+import { clipMarkups, clipNotes, defaultAction, referenceModels, sizeRank, skippedClipModels } from '#lib/config.js';
 import { money } from '#lib/money.js';
 import { fillPrompt, isWholePrompt } from '#lib/prompt.js';
 
 const pollEvery = 5000;
 const patience = 20 * 60_000;
 const finished = ['completed', 'failed', 'cancelled', 'expired', 'lost'];
-// A model's clips are made at the first of these it offers: 720p is plenty for a phone video.
-const sizes = ['720p', '768p', '1080p', '2K', '4K'];
 // A model that takes references takes at most this many pictures and videos.
 const mostImages = 9;
 const mostVideos = 3;
@@ -64,11 +62,14 @@ const isClipModel = (info) =>
 // can't be quoted, so it isn't offered. Those that hear the voiceover come first.
 export async function listModels() {
 	const live = await openrouter.videoModels().catch(() => []);
+	const wanted = sizeRank[getSettings().clipResolution];
 	return live
 		.filter(isClipModel)
 		.flatMap((info) => {
 			const kind = referenceModels[info.id];
-			const resolution = sizes.find((size) => info.supported_resolutions?.includes(size));
+			// The size picked, or the nearest one the model makes
+			const offered = (info.supported_resolutions ?? []).filter((size) => size in sizeRank).sort((a, b) => sizeRank[a] - sizeRank[b]);
+			const resolution = offered.find((size) => sizeRank[size] >= wanted) ?? offered.at(-1);
 			// A model that makes its own sound is asked not to, unless it is speaking the voiceover.
 			const rate = resolution && rateOf(info, resolution, Boolean(kind?.voice));
 			if (!rate) return [];
@@ -238,6 +239,8 @@ export async function requestClip({ ad, shot, voiceover, frames, approved }) {
 		ad_id: ad.id,
 		fingerprint: shot.wanted,
 		model: shot.model,
+		// The size picked when it was bought: it also serves any smaller size.
+		size: getSettings().clipResolution,
 		prompt: body.prompt,
 		// The same request with file names in place of the files
 		request: JSON.stringify({ ...body, [sent]: [...files, ...uploads.map((upload) => upload.file)] }),

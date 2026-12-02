@@ -21,6 +21,8 @@ const defaults = {
 	captionLook: 'outline',
 	// The video model of AI clips, and how a clip is asked for
 	clipModel: defaultClipModel,
+	// The size of AI videos and of the finished ad
+	clipResolution: '720p',
 	clipPrompt: defaultClipPrompt,
 	musicFolder: defaultMusic
 };

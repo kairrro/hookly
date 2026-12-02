@@ -31,6 +31,8 @@
 	let photoAdding = $state({ busy: false, error: '' });
 	let photo = $state(saved.photo_id);
 	let person = $state(saved.person_id);
+	// A voice for this ad instead of the person's own
+	let speechVoice = $state(saved.speech_voice ?? '');
 	let length = $state(saved.length);
 	let script = $state(saved.script);
 	let music = $state(saved.music);
@@ -229,6 +231,16 @@
 		await refreshAll();
 	}
 
+	// The size of AI videos and the finished ad
+	async function chooseResolution(value) {
+		makeQuote = null;
+		await saving;
+		const body = new FormData();
+		body.set('resolution', value);
+		await post('resolution', body);
+		await refreshAll();
+	}
+
 	// The prompt every AI video is made with. A clip that is already made keeps the prompt it was made with.
 	async function choosePrompt(text) {
 		await saving;
@@ -306,12 +318,31 @@
 		<StepHeader
 			number={1}
 			title="Person"
-			text="Who speaks in the ad."
+			text="Who speaks in the ad, and in which voice."
 			done={Boolean(speaker)}
 		/>
 		<div class="mt-6">
 			{#if personItems.length}
-				<Choices label="Person" name="person" items={personItems} bind:value={person} onpick={saveNow} />
+				<Choices
+					label="Person"
+					name="person"
+					items={personItems}
+					bind:value={person}
+					onpick={() => {
+						speechVoice = '';
+						saveNow();
+					}}
+				/>
+			{/if}
+			{#if speaker && data.voiceOptions.length > 1}
+				<label class="mt-4 block max-w-sm">
+					<span class="label">Voice</span>
+					<select class="input" name="speechVoice" bind:value={speechVoice} onchange={saveNow}>
+						{#each data.voiceOptions as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
+				</label>
 			{/if}
 			{#if personItems.every((item) => item.disabled)}
 				<p class={['hint', personItems.length && 'mt-2']}>
@@ -436,6 +467,8 @@
 		files={data.studio?.files ?? []}
 		models={data.models}
 		clipModel={data.clipModel}
+		clipResolution={data.clipResolution}
+		onresolution={chooseResolution}
 		clipPrompt={data.clipPrompt}
 		adId={data.draft.id}
 		{adding}

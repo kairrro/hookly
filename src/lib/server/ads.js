@@ -69,6 +69,8 @@ export function saveDraft(data) {
 		script: text('script', 4500)
 	};
 	const saved = (id('ad') && findAd(id('ad'))) || latest();
+	// The voice follows the person: a new person starts with their own.
+	if (data.has('speechVoice')) values.speech_voice = values.person_id === saved?.person_id ? text('speechVoice', 60).trim() : '';
 
 	// The video options only change when the form that shows them is sent.
 	if (data.has('videoOptions')) {

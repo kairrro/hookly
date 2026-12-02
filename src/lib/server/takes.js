@@ -35,7 +35,8 @@ export function voiceState(ad) {
 	const person = db.prepare('SELECT * FROM people WHERE id = ?').get(ad.person_id);
 	if (!person) return null;
 
-	const settings = voiceSettings(person);
+	// A voice picked for this ad replaces the person's own.
+	const settings = voiceSettings({ ...person, speech_voice: ad.speech_voice || person.speech_voice });
 	const { lines, problem } = voiceLines(ad);
 	// Takes from the old free voice stay on disk but are no longer offered.
 	const takesOf = db.prepare("SELECT * FROM takes WHERE ad_id = ? AND line = ? AND provider = 'openrouter' ORDER BY id");

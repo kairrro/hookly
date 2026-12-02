@@ -13,13 +13,14 @@ import { getSettings, musicTracks, saveSettings } from '#lib/server/settings.js'
 import { removeShot, setShotChoice, shotsOf, syncShots } from '#lib/server/shots.js';
 import { speechStatus } from '#lib/server/speech/engine.js';
 import { studioState, voiceView } from '#lib/server/studio.js';
+import { personFields } from '#lib/server/options.js';
 import { listModels } from '#lib/server/talking.js';
 import { voiceLabel, voiceName, voiceSettings } from '#lib/server/tts.js';
 import { chooseTake, makeVoiceover, newTakes } from '#lib/server/voiceover.js';
-import { styleFields } from '#lib/config.js';
+import { styleFields, videoSizes } from '#lib/config.js';
 
 // People for the picker, with the voice each one speaks in
-const people = () =>
+const people = (draft) =>
 	db
 		.prepare(
 			`SELECT *,
@@ -29,10 +30,19 @@ const people = () =>
 		)
 		.all()
 		.map((person) => {
-			const settings = voiceSettings(person);
+			// The voice picked for this ad shows for its person.
+			const settings = voiceSettings(person.id === draft.person_id && draft.speech_voice ? { ...person, speech_voice: draft.speech_voice } : person);
 			const { id, name, speed, image, faces } = person;
 			return { id, name, speed, image, faces, voice: voiceName(settings), voiceLabel: voiceLabel(settings) };
 		});
+
+// The voices one ad can speak in: the person's own first, then every voice of the speech model.
+async function voiceOptions(draft) {
+	const person = db.prepare('SELECT * FROM people WHERE id = ?').get(draft.person_id);
+	if (!person) return [];
+	const field = (await personFields(person)).find((item) => item.name === 'speech_voice');
+	return [{ value: '', label: `${person.name}'s own: ${voiceName(voiceSettings(person))}` }, ...field.options.slice(1)];
+}
 
 export async function load({ url }) {
 	const draft = currentDraft(Number(url.searchParams.get('ad')) || null);
@@ -55,14 +65,16 @@ export async function load({ url }) {
 		draft,
 		productName: productName(),
 		photos: db.prepare('SELECT id, brand_id, file FROM photos ORDER BY id').all(),
-		people: people(),
+		people: people(draft),
+		voiceOptions: await voiceOptions(draft),
 		options: draft.id ? latestOptions(draft.id) : {},
 		voice: draft.id ? voiceView(draft) : null,
 		speaking: speechStatus()?.key === 'voiceover',
 		studio: draft.id ? studioState(draft, model) : null,
 		// The video models AI clips can use, and the one picked
-		models: models.map(({ value, label, note, hears, perSecond }) => ({ value, label, note, hears, perSecond })),
+		models: models.map(({ value, label, note, hears, perSecond, resolution }) => ({ value, label, note, hears, perSecond, resolution })),
 		clipModel: settings.clipModel,
+		clipResolution: settings.clipResolution,
 		clipPrompt: settings.clipPrompt,
 		tracks: musicTracks(settings.musicFolder) ?? [],
 		fonts,
@@ -171,6 +183,13 @@ export const actions = {
 		const value = String((await request.formData()).get('model') ?? '');
 		if (!(await listModels()).some((model) => model.value === value)) return fail(400, { error: 'That video model is not available.' });
 		saveSettings({ clipModel: value });
+	},
+
+	// The size AI videos and the finished ad are made in
+	resolution: async ({ request }) => {
+		const value = String((await request.formData()).get('resolution') ?? '');
+		if (!Object.hasOwn(videoSizes, value)) return fail(400, { error: 'Pick 480p, 720p or 1080p.' });
+		saveSettings({ clipResolution: value });
 	},
 
 	// The prompt every AI video is made with, the same one Settings shows

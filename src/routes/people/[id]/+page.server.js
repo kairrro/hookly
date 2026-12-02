@@ -1,14 +1,13 @@
 import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db.js';
 import { detailPage } from '#lib/server/entities.js';
-import { generateFace, quoteFace } from '#lib/server/faces.js';
 import { readFields } from '#lib/server/fields.js';
 import { ModelError } from '#lib/server/model-error.js';
 import { personFields } from '#lib/server/options.js';
 import { testVoice } from '#lib/server/samples.js';
 
 const page = detailPage('people', personFields);
-const voiceFields = ['name', 'speech_voice', 'voice_description', 'style', 'speed'];
+const voiceFields = ['name', 'speech_voice', 'description', 'style', 'speed'];
 
 export const load = page.load;
 
@@ -41,16 +40,6 @@ export const actions = {
 		const { values, error: message } = readFields(data, fields);
 		if (message) return fail(400, { error: message });
 
-		return attempt(() => testVoice({ ...person, ...values }, readJson(data.get('voiceApproval'))));
-	},
-
-	quoteFace: ({ params }) => attempt(async () => ({ quote: await quoteFace(Number(params.id)) })),
-
-	generateFace: async ({ params, request }) => {
-		const confirmed = Number((await request.formData()).get('confirmedCost') ?? NaN);
-		return attempt(async () => {
-			const quote = await generateFace(Number(params.id), confirmed);
-			if (quote) return { quote };
-		});
+		return attempt(() => testVoice({ ...person, ...values, voice_description: values.description }, readJson(data.get('voiceApproval'))));
 	}
 };

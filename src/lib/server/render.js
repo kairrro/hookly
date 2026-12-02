@@ -127,7 +127,7 @@ async function assess(ad, only) {
 		return {
 			shot,
 			link: needsLink(option, shot),
-			label: `AI video, shot ${shot.position + 1} (${option.label}, ${seconds}${yours})`,
+			label: `AI video, shot ${shot.position + 1} (${option.label}, ${option.resolution}, ${seconds}${yours})`,
 			detail: sends(plan),
 			likely: likely.usd,
 			usd: most.usd
@@ -153,7 +153,7 @@ async function assess(ad, only) {
 			likely: total('likely'),
 			usd: total('usd'),
 			// Ties a confirmation to this exact work
-			key: fingerprint([only, fresh, voice?.content, voice?.rewrite?.model, clips.map((clip) => clip.shot.signature)]),
+			key: fingerprint([only, fresh, voice?.content, voice?.rewrite?.model, clips.map((clip) => clip.shot.signature), getSettings().clipResolution]),
 			// Whether a voice or a video of the user's has to go on a temporary web link
 			link: clips.some((clip) => clip.link)
 		}

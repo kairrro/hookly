@@ -144,19 +144,22 @@ export async function generationCost(key, id) {
 
 export const videoModels = async () => (await lookup('/videos/models')).data;
 
-// The price of one generated image, taking the dearest provider.
-export async function imagePrice(id, resolution) {
+// What one generated image costs and what each attached picture adds, taking the dearest provider.
+// For a model billed by tokens, its allowance of tokens is priced.
+export async function imagePrice({ id, variant, tokens }) {
 	const { endpoints } = await lookup(`/images/models/${id}/endpoints`);
-	const prices = endpoints
-		.flatMap((endpoint) => endpoint.pricing ?? [])
-		.filter((price) => price.billable === 'output_image' && price.variant === resolution.toLowerCase())
-		.map((price) => price.cost_usd);
-	return prices.length ? Math.max(...prices) : null;
+	const prices = endpoints.flatMap((endpoint) => endpoint.pricing ?? []).filter((price) => price.unit === (tokens ? 'token' : 'image'));
+	const dearest = (list) => (list.length ? Math.max(...list.map((price) => price.cost_usd)) : 0);
+
+	const image = dearest(prices.filter((price) => price.billable === 'output_image' && (tokens || price.variant === variant)));
+	if (!image) return null;
+	const picture = dearest(prices.filter((price) => price.billable === 'input_image'));
+	return tokens ? { image: image * tokens.image, picture: picture * tokens.picture } : { image, picture };
 }
 
 // For image and video generation a 502 means the model failed, which OpenRouter does not bill.
 export async function generateImage(key, body) {
-	const data = await paid('/images', key, body, { timeout: 180_000, free: [502] });
+	const data = await paid('/images', key, body, { timeout: 290_000, free: [502] });
 	const image = data?.data?.[0]?.b64_json;
 	if (!image) throw new ModelError('OpenRouter returned no image.', { billed: true, cost: data?.usage?.cost });
 	return { bytes: Buffer.from(image, 'base64'), cost: data.usage?.cost };

@@ -1,5 +1,5 @@
-import AudioLines from '@lucide/svelte/icons/audio-lines';
 import Clapperboard from '@lucide/svelte/icons/clapperboard';
+import ImageIcon from '@lucide/svelte/icons/image';
 import Mic from '@lucide/svelte/icons/mic';
 import Music from '@lucide/svelte/icons/music';
 import PenLine from '@lucide/svelte/icons/pen-line';
@@ -12,8 +12,8 @@ import Wallet from '@lucide/svelte/icons/wallet';
 export const nav = [
 	{ href: '/', label: 'Create', icon: Clapperboard },
 	{ href: '/videos', label: 'Videos', icon: Video },
+	{ href: '/images', label: 'Images', icon: ImageIcon },
 	{ href: '/people', label: 'People', icon: Users },
-	{ href: '/voice-test', label: 'Voice test', icon: AudioLines },
 	{ href: '/settings', label: 'Settings', icon: Settings }
 ];
 
@@ -102,6 +102,13 @@ export const defaultClipPrompt = JSON.stringify(
 		action: '{action}',
 		dialogue: '{line}',
 		voice: '{voice}',
+		// Keeps the model from inventing things, like earrings that appear when the head turns
+		consistency: [
+			'the person looks exactly as in the reference photos in every frame: same face, hair, skin and clothes from start to finish',
+			'add no jewelry, glasses, tattoos, makeup, hats or other accessories that the reference photos do not clearly show',
+			'the product looks exactly as in its photo: same shape, colour, label and text',
+			'no new objects, people or text appear, and nothing changes, appears or disappears between frames'
+		],
 		camera: [
 			"handheld at arm's length, slight natural shake and tiny drift",
 			'framing a little off-center, they subtly re-adjust the phone once',
@@ -122,7 +129,7 @@ export const defaultClipPrompt = JSON.stringify(
 		],
 		body_language: [
 			'blinks naturally every 2 to 5 seconds, sometimes a quick double blink',
-			'mostly looks at the lens, but glances away once while thinking, then back',
+			'keeps facing the camera with only small head movements, never turning to the side',
 			'small head tilts and nods while talking',
 			'eyebrows rise slightly on key words',
 			'relaxed shoulders, shifts weight slightly, visible natural breathing',
@@ -137,6 +144,7 @@ export const defaultClipPrompt = JSON.stringify(
 			'phone-mic audio with a little room echo and faint background noise'
 		],
 		avoid: [
+			'anything that is not in the reference photos or this description',
 			'studio lighting, cinematic look, smooth gimbal movement',
 			'perfect airbrushed skin, plastic or waxy face',
 			'constant unblinking stare, stiff posture, frozen hands',
@@ -149,8 +157,30 @@ export const defaultClipPrompt = JSON.stringify(
 	2
 );
 
-// The cheap image model that draws a person's face images
-export const faceModel = { id: 'black-forest-labs/flux-3-image-klein', label: 'FLUX 3 Klein', resolution: '1K' };
+// The models of the Images page, best first. All four take your pictures along with the prompt.
+// `params` is what a model is asked for besides the prompt and shape. `variant` picks the price of that size.
+// A model that bills by tokens has no fixed price: `tokens` is a generous allowance per image and per
+// attached picture, so the price shown is the most it should cost.
+export const imageModels = [
+	{ id: 'openai/gpt-image-2.5-sunburst', label: 'Best (GPT Image 2.5)', params: { quality: 'high' }, tokens: { image: 7000, picture: 3000 } },
+	{ id: 'google/gemini-nano-banana-2.1', label: 'Google (Nano Banana 2.1)', params: { resolution: '2K' }, tokens: { image: 3000, picture: 1200 } },
+	{ id: 'bytedance-seed/seedream-5-5', label: 'Value (Seedream 5.5)', params: { resolution: '2K' }, variant: 'high_resolution', preferred: true },
+	{ id: 'meta/muse-image', label: 'Cheapest (Muse Image)', params: {} }
+];
+// What one image costs with that many pictures attached
+export const imageCost = (price, pictures) => price.image + price.picture * pictures;
+export const imageShapes = [
+	{ value: '9:16', label: 'Tall 9:16' },
+	{ value: '1:1', label: 'Square 1:1' },
+	{ value: '16:9', label: 'Wide 16:9' }
+];
+// The most pictures that can be attached to one image
+export const mostReferences = 4;
+
+// The sizes AI videos and the finished ad can be made in, and the finished ad's width and height in each
+export const videoSizes = { '480p': [480, 854], '720p': [720, 1280], '1080p': [1080, 1920] };
+// How big each size a video model lists is, to find the one closest to the size asked for
+export const sizeRank = { '480p': 480, '720p': 720, '768p': 768, '1080p': 1080, '2K': 1440, '4K': 2160 };
 
 // A typical speaking pace at speed 1, pauses included
 export const wordsPerSecond = 3.1;
@@ -159,8 +189,8 @@ const personFields = [
 	{ name: 'name', label: 'Name', required: true },
 	// The voices of the speech model picked in Settings are filled in on the server.
 	{ name: 'speech_voice', label: 'Voice', type: 'select', options: [] },
-	{ name: 'description', label: 'Description', type: 'textarea', wide: true, placeholder: '32-year-old woman, shoulder-length brown hair, cream knit sweater, bright kitchen', hint: 'Age, look and outfit. Added to every video prompt.' },
-	{ name: 'voice_description', label: 'Voice description', type: 'textarea', wide: true, placeholder: 'Man in his mid-40s, warm, slightly raspy, relaxed', hint: 'How they sound. Sent with every voice request.' },
+	// One description does both jobs: it goes into the video prompt and to the voice.
+	{ name: 'description', label: 'Description', type: 'textarea', wide: true, placeholder: 'Woman in her early 30s, shoulder-length brown hair, cream knit sweater, warm relaxed voice', hint: 'How they look and sound. Used for the video and the voice.' },
 	{ name: 'style', label: 'Style instruction', type: 'textarea', wide: true, placeholder: defaultStyle, hint: 'How they talk. Sent with every voice request. Left empty, the casual style shown is used.' },
 	{ name: 'speed', label: 'Voice speed', type: 'range', min: 0.7, max: 1.3, step: 0.01, wide: true }
 ];

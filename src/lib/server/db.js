@@ -190,6 +190,8 @@ function addColumn(table, column, definition) {
 }
 
 addColumn('ads', 'music', "TEXT NOT NULL DEFAULT ''");
+// A voice picked for this ad instead of the person's own
+addColumn('ads', 'speech_voice', "TEXT NOT NULL DEFAULT ''");
 addColumn('shots', 'face_id', 'INTEGER REFERENCES faces(id) ON DELETE SET NULL');
 // What the user confirmed for a paid job
 addColumn('jobs', 'approved_usd', 'REAL');
@@ -216,6 +218,19 @@ addColumn('ads', 'caption_edits', "TEXT NOT NULL DEFAULT '{}'");
 // What happens in an AI video shot. A clip remembers its own length.
 addColumn('shots', 'prompt', "TEXT NOT NULL DEFAULT ''");
 addColumn('clips', 'seconds', 'REAL NOT NULL DEFAULT 0');
+// The video size picked when a clip was bought. Empty for clips from before sizes could be picked: 720p.
+addColumn('clips', 'size', "TEXT NOT NULL DEFAULT ''");
+// Pictures made on the Images page
+db.exec(`CREATE TABLE IF NOT EXISTS pictures (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	model TEXT NOT NULL,
+	shape TEXT NOT NULL,
+	prompt TEXT NOT NULL,
+	file TEXT,
+	cost REAL NOT NULL DEFAULT 0,
+	error TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
 
 // One-time updates to saved data
 const version = db.pragma('user_version', { simple: true });
@@ -236,6 +251,15 @@ if (version < 2) {
 		db.exec("UPDATE shots SET type = 'talking' WHERE type = 'custom'");
 		db.pragma('user_version = 2');
 	})();
+}
+if (version < 3) {
+	// A person has one description now. Where the two said the same, or only the voice one was written, the voice
+	// one is kept as it is, so takes already made still match. Otherwise the two are joined.
+	db.exec(`UPDATE people SET description = CASE
+		WHEN trim(description) = '' OR lower(trim(replace(description, 'Voice: ', ''))) = lower(trim(voice_description)) THEN voice_description
+		ELSE trim(description) || ' ' || trim(voice_description) END
+		WHERE trim(voice_description) != ''`);
+	db.pragma('user_version = 3');
 }
 
 // Table and column names come from code, never from user input.

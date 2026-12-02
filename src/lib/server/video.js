@@ -10,14 +10,18 @@ import { getSettings } from './settings.js';
 import { fps } from './shots.js';
 import { toAss, videoText } from './subtitles.js';
 import { toSrt } from './speech/captions.js';
+import { videoSizes } from '#lib/config.js';
 
 const musicVolume = 0.15;
 
 export const latestVideo = (adId) => db.prepare('SELECT * FROM videos WHERE ad_id = ? ORDER BY id DESC LIMIT 1').get(adId);
 
 // Changes whenever the finished video would come out differently.
-export const videoFingerprint = (ad, voiceover, shots) =>
-	fingerprint([voiceover.id, shots.map((shot) => shot.clip), ad.music, videoText(ad, voiceover.captions)]);
+export const videoFingerprint = (ad, voiceover, shots) => {
+	const size = getSettings().clipResolution;
+	// 720p is left out, so videos finished before sizes could be picked still count as up to date.
+	return fingerprint([voiceover.id, shots.map((shot) => shot.clip), ad.music, videoText(ad, voiceover.captions), ...(size === '720p' ? [] : [size])]);
+};
 
 // Filters for the voice with quiet music under it, from the inputs holding each
 export function soundtrack(seconds, voice, music) {
@@ -60,13 +64,16 @@ export async function assembleVideo({ ad, voiceover, shots, frames, onprogress }
 	await saveFile(`${folder}/clips.txt`, clips.join('\n'));
 	if (text.layers.length) await saveFile(`${folder}/captions.ass`, await toAss(text));
 	const burn = text.layers.length ? `ass=captions.ass:fontsdir=${fontsFrom(cwd)}` : 'null';
+	// Everything is put together at 1080 x 1920, then shrunk to the size picked.
+	const [width, height] = videoSizes[settings.clipResolution];
+	const shrink = height < 1920 ? `,scale=${width}:${height}:flags=lanczos` : '';
 
 	await ffmpeg(
 		[
 			'-f', 'concat', '-safe', '0', '-i', 'clips.txt',
 			'-i', resolveData(voiceover.file),
 			...(parts.music ? ['-stream_loop', '-1', '-i', resolveData(parts.music)] : []),
-			'-filter_complex', [`[0:v]${burn}[video]`, ...soundtrack(seconds, 1, parts.music ? 2 : undefined)].join(';'),
+			'-filter_complex', [`[0:v]${burn}${shrink}[video]`, ...soundtrack(seconds, 1, parts.music ? 2 : undefined)].join(';'),
 			'-map', '[video]', '-map', '[audio]', '-t', seconds.toFixed(3),
 			'-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', ...colour,
 			'-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',

@@ -3,7 +3,7 @@ import { fingerprint } from './hash.js';
 import { ModelError } from './model-error.js';
 import { getSettings } from './settings.js';
 import { voiceState, writtenLines } from './takes.js';
-import { motions, referenceModels, shotTypes, wordsPerSecond } from '#lib/config.js';
+import { motions, referenceModels, shotTypes, sizeRank, wordsPerSecond } from '#lib/config.js';
 import { spokenLines } from '#lib/spoken.js';
 
 export const fps = 30;
@@ -68,11 +68,15 @@ export function syncShots(ad) {
 // An earlier error says nothing about a shot once its words or choices change.
 const forgetFailures = (shotId) => db.prepare("DELETE FROM jobs WHERE shot_id = ? AND status = 'failed'").run(shotId);
 
-// The newest paid clip showing this, long enough for the shot. A clip made for a voice take has no length of its own.
-const clipFor = (wanted, status, seconds = 0) =>
-	db
-		.prepare('SELECT * FROM clips WHERE fingerprint = ? AND status = ? AND (seconds = 0 OR seconds >= ?) ORDER BY id DESC LIMIT 1')
-		.get(wanted, status, seconds - spare);
+// The newest paid clip showing this, long enough for the shot and at least as sharp as the size picked. A clip made
+// for a voice take has no length of its own.
+const clipFor = (wanted, status, seconds = 0) => {
+	const least = sizeRank[getSettings().clipResolution];
+	return db
+		.prepare('SELECT * FROM clips WHERE fingerprint = ? AND status = ? AND (seconds = 0 OR seconds >= ?) ORDER BY id DESC')
+		.all(wanted, status, seconds - spare)
+		.find((clip) => sizeRank[clip.size || '720p'] >= least);
+};
 
 // How long a shot will probably last, from its picked take or its words
 function expected(shot, { voice, person }) {

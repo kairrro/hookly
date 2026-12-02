@@ -68,7 +68,7 @@
 		<div class="flex min-w-0 items-center gap-4">
 			<span class="tile"><Mic /></span>
 			<div class="min-w-0">
-				<h2 class="subheading">Voice</h2>
+				<h2 class="subheading">Voiceover</h2>
 				<p class="hint mt-1">
 					{#if speaker}{speaker.voiceLabel} · {speaker.speed.toFixed(2)}x ·{/if}
 					<span class={current ? 'text-done' : ''}>{summary}</span>

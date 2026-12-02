@@ -6,5 +6,5 @@
 	let { data } = $props();
 </script>
 
-<PageHeader title="Videos" text="Every ad you have finished. Open one to change it." icon={Video} />
+<PageHeader title="Videos" text="Every ad you have finished. Play them here, or open one to change it." icon={Video} />
 <FinishedAds ads={data.ads} brandName={data.name} />

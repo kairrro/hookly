@@ -56,7 +56,8 @@ export function detailPage(kind, fieldsFor = async () => kinds[kind].fields) {
 			const record = find(params);
 			const { values, error: message } = readFields(await request.formData(), await fieldsFor(record));
 			if (message) return fail(400, { error: message });
-			update(kind, record.id, values);
+			// A person's one description is also what the voice is told.
+			update(kind, record.id, { ...values, voice_description: values.description });
 		},
 
 		upload: async ({ params, request }) => {

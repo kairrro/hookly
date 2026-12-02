@@ -9,7 +9,7 @@
 	import { kinds } from '#lib/config.js';
 	import { useForm } from '#lib/form.svelte.js';
 
-	let { kind, record, images, fields, actions, imageActions, after } = $props();
+	let { kind, record, images, fields, actions, after } = $props();
 
 	const config = $derived(kinds[kind]);
 	const save = useForm();
@@ -54,7 +54,6 @@
 		</p>
 	{/if}
 	<ImageGrid {images} config={config.images} />
-	{@render imageActions?.()}
 </section>
 
 {@render after?.()}

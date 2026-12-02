@@ -7,7 +7,7 @@
 	import Empty from './Empty.svelte';
 	import ExtraFiles from './ExtraFiles.svelte';
 	import StepHeader from './StepHeader.svelte';
-	import { defaultAction, defaultClipPrompt, motions, shotTypes } from '#lib/config.js';
+	import { defaultAction, defaultClipPrompt, motions, shotTypes, videoSizes } from '#lib/config.js';
 	import { money, perSecond } from '#lib/money.js';
 
 	let {
@@ -18,6 +18,8 @@
 		files,
 		models,
 		clipModel,
+		clipResolution,
+		onresolution,
 		clipPrompt,
 		adId,
 		adding,
@@ -71,6 +73,7 @@
 	});
 
 	const picked = $derived(models.find((model) => model.value === clipModel));
+	const sizeItems = Object.keys(videoSizes).map((value) => ({ value, label: value }));
 	// Models that follow the voiceover come first.
 	const following = $derived(models.filter((model) => model.hears));
 	const silent = $derived(models.filter((model) => !model.hears));
@@ -169,6 +172,18 @@
 				</button>
 			{/each}
 		</StepHeader>
+
+		<div class="mt-6">
+			<p class="label">Video quality</p>
+			<Choices label="Video quality" name="quality" variant="segment" items={sizeItems} value={clipResolution} onpick={onresolution} />
+			<p class="hint mt-2">
+				{#if aiVideo && picked && picked.resolution !== clipResolution}
+					{picked.label} doesn't make {clipResolution}, so its clips are made at {picked.resolution}. The finished ad is still {clipResolution}.
+				{:else}
+					The size of the finished ad and of new AI videos. Higher is sharper and costs more; clips you already paid for in a higher size are reused free.
+				{/if}
+			</p>
+		</div>
 
 		<div class="mt-6">{@render productPhoto?.()}</div>
 
